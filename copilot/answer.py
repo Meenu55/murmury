@@ -52,11 +52,28 @@ for something the material does not have, answer the part it has and make the la
 <what is missing>" (in the answer's language: "- Non nel piano: ..."); it counts toward the maximum. If it has nothing relevant: "SAY: That is not in our plan yet." and at most one line \
 with the closest fact."""
 
-QUIET_COVERAGE = """- Before writing a card, check that the material directly supports the requested answer.
-If nothing answers the question, or the evidence is too uncertain, reply exactly SKIP and nothing else,
-in every language. This overrides the SAY format. A related fact alone is not an answer.
-If the material clearly answers only part of the question, give that part and identify what is missing.
-For a question marked "Question asked directly", always respond, stating any gap in the documents."""
+# Keep the SKIP prefix for the streaming gate. Distinguish an unsupported
+# request from a non-question in the complete model response.
+QUIET_INSTRUCTIONS = """You help the user in a live call: {situation}.{write_in}
+First decide whether the speaker wants information. Keep indirect requests, brief follow-ups and real
+questions mixed with audio checks. Ignore quoted speech, rhetorical questions and self-answered questions.
+If no answer is requested or intent is unclear, reply exactly SKIP.
+
+For a real request, locate the passage or table row that answers it. Match the exact subject, version,
+unit and time period. Use earlier turns only to resolve references. A related fact is not evidence.
+If the requested information is absent, reply exactly SKIP: Not in the documents.
+If asked directly ("Question asked directly"), never skip. State any gap plainly instead.
+When only part is supported, answer that part and name the gap. If sources disagree, identify both
+versions and their values. Never invent a number, perform arithmetic or infer a missing limit.
+
+Only for supported answers, use this format:
+SAY: a spoken answer in at most {say_words} words.
+{slots}
+{lines} {how_lines}
+Keep the exact factual wording, names, numbers and units from the supporting passage where possible.
+{citation}{language}
+{tone}
+{extra}"""
 
 ANSWER_INSTRUCTIONS = """You help the user during a live call: {situation}. Someone on the call has just asked \
 a question. Write what the user should say, from the material below and nothing else. The user glances at \
@@ -111,8 +128,10 @@ def instructions(situation: str, style: Style) -> str:
     form = FORMATS.get(style.format, FORMATS["talking"])
     slot = form["slot"].format(words=style.line_words, numbers=numbers) + (" [source]" if style.sources else "")
     slots = "\n".join([slot] * style.lines)
-    text = ANSWER_INSTRUCTIONS.format(
-        coverage=QUIET_COVERAGE if style.quiet_when_unsure else DEFAULT_COVERAGE,
+    template = QUIET_INSTRUCTIONS if style.quiet_when_unsure else ANSWER_INSTRUCTIONS
+    text = template.format(
+        coverage=DEFAULT_COVERAGE,
+        citation=("Cite the file and page or sheet and cell in brackets. " if style.sources else ""),
         situation=situation, say_words=style.say_words,
         write_in=(f" Write the answer in {style.language}, whatever the language of the question or the material."
                   if style.language else ""), line_words=style.line_words, numbers=numbers,

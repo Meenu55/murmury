@@ -127,3 +127,24 @@ def test_default_and_direct_input_bypass_quiet_filter(quiet, asked):
     answer = Mock(return_value=iter([Answer(line, "SAY: Five percent", 0, 0)]))
     copilot = SimpleNamespace(style=Style(quiet_when_unsure=quiet), gatekeeps=True, answer=answer)
     assert list(respond(copilot, line, asked=asked))[-1].kind == "live-done"
+
+
+def test_quiet_prompt_uses_document_evidence_without_invented_examples():
+    prompt = instructions("a review", Style(quiet_when_unsure=True))
+    assert "SKIP: Not in the documents." in prompt
+    assert "Cite the file" in prompt
+    assert "invented figures" not in prompt
+    no_sources = instructions("a review", Style(quiet_when_unsure=True, sources=False))
+    assert "Cite the file" not in no_sources and "[source]" not in no_sources
+
+
+@pytest.mark.parametrize("gated", [False, True])
+def test_missing_evidence_does_not_flash_a_card(gated):
+    def answer(line, before=""):
+        yield "SK"
+        yield "IP: Not in the documents."
+        yield Answer(line, "SKIP: Not in the documents.", 0, 0)
+
+    copilot = SimpleNamespace(style=Style(quiet_when_unsure=True), gatekeeps=gated,
+                              classify=lambda *args: "NEW", answer=answer)
+    assert [event.kind for event in respond(copilot, "When does it expire?")] == ["dropped"]
