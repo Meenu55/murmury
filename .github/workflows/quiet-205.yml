@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: fc7fefabf746f44f400b2f49bf1dbd5d4ddaa173
+          ref: af25ec3e8e4acd32934f11822a9aa86033f325b3
           persist-credentials: false
       - uses: actions/setup-python@v6
         with:
@@ -38,7 +38,7 @@ jobs:
           PY
       - name: Start CPU inference and capture model details
         run: |
-          docker run -d --name ollama -p 127.0.0.1:11434:11434 -e OLLAMA_CONTEXT_LENGTH=8192 -e OLLAMA_KEEP_ALIVE=30m ollama/ollama
+          docker run -d --name ollama -p 127.0.0.1:11434:11434 -e OLLAMA_CONTEXT_LENGTH=8192 -e OLLAMA_KEEP_ALIVE=30m ollama/ollama@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
           curl --retry 15 --retry-all-errors --retry-delay 2 -fsS http://localhost:11434/api/version
           curl --retry 3 --retry-all-errors -fsS http://localhost:11434/api/pull -d '{"model":"gemma3:4b","stream":false}'
           mkdir reports
